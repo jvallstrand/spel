@@ -57,6 +57,8 @@ h2{font-family:var(--display);font-weight:400;font-size:clamp(22px,6vh,34px);mar
 .homeMid{display:flex;gap:20px;align-items:center;justify-content:center;flex:1;width:100%;min-height:0}
 .hero{font-size:clamp(60px,26vh,130px);line-height:1;filter:drop-shadow(0 8px 10px rgba(0,0,0,.5))}
 .homeBtns{display:flex;flex-direction:column;gap:10px;align-items:stretch;min-width:240px}
+#sHome .tog{flex:1;font-size:clamp(12px,3.4vh,15px);padding:.4em .5em;white-space:nowrap;min-height:40px}
+#sHome .tog.on{background:#1f8a4c;box-shadow:0 5px 0 #0f4f2a}
 .rank{font-family:var(--display);font-size:clamp(15px,4.2vh,20px);color:var(--gold);text-align:center}
 .bar{height:12px;border-radius:8px;background:rgba(255,255,255,.15);overflow:hidden;width:100%}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,#3ddc84,#ffd23a);width:0}
@@ -167,6 +169,7 @@ h2{font-family:var(--display);font-weight:400;font-size:clamp(22px,6vh,34px);mar
       <button class="btn red" id="goBtn">🚀 Starta uppdrag</button>
       <button class="btn blue" id="shopBtn">🏠 Stallet</button>
       <button class="btn ghost" id="fenBtn">🦈 Fenkollen</button>
+      <div class="row" style="gap:8px;flex-wrap:nowrap"><button class="btn ghost small tog" id="hetsBtn"></button><button class="btn ghost small tog" id="tiltBtn"></button></div>
     </div>
   </div>
   <footer class="appfoot"><a href="../">← Alla spel</a><span>Version <b class="appver"></b></span><button type="button" class="updBtn">Uppdatera appen</button></footer>
@@ -222,14 +225,14 @@ h2{font-family:var(--display);font-weight:400;font-size:clamp(22px,6vh,34px);mar
     <div>
       <p class="sub" style="text-align:left;margin-bottom:8px"><b>Mina tabeller</b> – tryck för att slå av och på:</p>
       <div class="chips" id="chips"></div>
-      <p class="legend">Rutan blir grönare när du svarar rätt. Bara blixtsnabba svar når ända till lysande grönt. Röd ruta = den missade du sist, så den dyker upp oftare tills den sitter.<br>Blixt-gräns: <b id="fastLbl"></b> sekunder. <button class="updBtn" id="fastMinus">–</button> <button class="updBtn" id="fastPlus">+</button></p>
+      <p class="legend">Rutan blir grönare när du svarar rätt. Bara blixtsnabba svar når ända till lysande grönt. Röd ruta = den missade du sist, så den dyker upp oftare tills den sitter.<br>Blixt-gräns (när Julhets är på): <b id="fastLbl"></b> sekunder. <button class="updBtn" id="fastMinus">–</button> <button class="updBtn" id="fastPlus">+</button></p>
     </div>
   </div></div>
 </section>
 
 <script>
 'use strict';
-const APP_VERSION='0.1';
+const APP_VERSION='0.2';
 const CACHE_PREFIX='spel-';
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -267,6 +270,7 @@ function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&
   for(const d of PROFILES){if(!S.p[d.id])S.p[d.id]={tables:d.tables.slice(),fast:d.fast,facts:{},coins:0,owned:['ren'],skin:'ren',missions:0,day:'',today:0,streak:0};}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let P=null,PD=null; // aktiv profil (sparad) och dess definition
+const hets=()=>P.hets!==false;
 const skin=()=>SKINS.find(s=>s.id===P.skin)||SKINS[0];
 
 /* ---------- fakta ---------- */
@@ -314,13 +318,15 @@ function renderHome(){const r=rank();$('hHero').textContent=skin().emo+'🛷';$(
   $('hStreak').textContent='🔥 '+(P.day===today()||P.day===today(1)?P.streak:0)+' dagar';
   $('hRank').textContent=r.emo+' '+r.name;$('hBar').style.width=Math.round(r.m*100)+'%';
   const n=P.day===today()?P.today:0;$('hToday').textContent=n>=3?'Dagens mål klart: '+n+' uppdrag! 🎯':'Dagens mål: '+n+' av 3 uppdrag';
-  $('muteBtn').textContent=S.mute?'🔇':'🔊'}
+  $('muteBtn').textContent=S.mute?'🔇':'🔊';
+  const h=hets();$('hetsBtn').textContent='🎄 Julhets: '+(h?'PÅ':'AV');$('hetsBtn').classList.toggle('on',h);
+  $('tiltBtn').textContent='📱 Luta-styrning: '+(P.tilt?'PÅ':'AV');$('tiltBtn').classList.toggle('on',!!P.tilt)}
 
 /* ---------- TANKA ---------- */
 const T={};
 function startMission(){if(!pool().length){P.tables=PD.tables.slice()}
   T.queue=pickFacts(6).map(show);T.total=T.queue.length;T.res=[];T.fuel=0;T.right=0;T.wrongKeys=[];T.rep={};T.lock=false;T.coins=0;
-  go('sTank');$('tPet').textContent=skin().emo;nextQ()}
+  go('sTank');$('tPet').textContent=skin().emo;$('tBlixt').parentNode.style.visibility=hets()?'visible':'hidden';nextQ()}
 function dots(){const d=$('dots');d.innerHTML='';for(let i=0;i<T.total;i++){const e=document.createElement('i');e.className=T.res[i]===1?'ok':T.res[i]===0?'no':i===T.res.length?'cur':'';d.appendChild(e)}}
 function nextQ(){if(!T.queue.length)return tankDone();T.q=T.queue.shift();T.in='';T.t0=performance.now();T.lock=false;
   $('tQ').textContent=T.q.a+' × '+T.q.b;const a=$('tAns');a.className='ans';a.textContent='';$('tSay').textContent=T.q.retry?'Den här igen – nu sitter den!':'';
@@ -328,10 +334,10 @@ function nextQ(){if(!T.queue.length)return tankDone();T.q=T.queue.shift();T.in='
 function press(d){if(T.lock||cur!=='sTank')return;beep(330,.03,'square',.04);
   if(d==='del'){T.in=T.in.slice(0,-1)}else if(d==='idk'){return answer(null)}else{if(T.in.length>=3)return;T.in+=d}
   $('tAns').textContent=T.in;if(T.in.length>=String(T.q.ans).length)answer(Number(T.in))}
-function answer(v){T.lock=true;const q=T.q,sec=(performance.now()-T.t0)/1000,ok=v===q.ans,fast=ok&&sec<=P.fast;const a=$('tAns');
+function answer(v){T.lock=true;const q=T.q,sec=(performance.now()-T.t0)/1000,ok=v===q.ans,H_=hets(),fast=ok&&sec<=(H_?P.fast:P.fast*2.5);const a=$('tAns');
   if(!q.retry){T.res.push(ok?1:0)}
-  if(ok){if(!q.retry)mark(q.k,true,fast);T.right++;const add=fast?2:1;T.fuel=Math.min(8,T.fuel+(q.retry?1:add));T.coins+=fast?3:2;
-    a.className='ans ok';a.textContent=q.ans;$('tSay').textContent=(fast&&!q.retry?'⚡ BLIXT! Dubbel turboprutt! ':'')+pick(YES);sOk();
+  if(ok){if(!q.retry)mark(q.k,true,fast);T.right++;const add=H_&&fast?2:1;T.fuel=Math.min(8,T.fuel+(q.retry?1:add));T.coins+=H_&&fast?3:2;
+    a.className='ans ok';a.textContent=q.ans;$('tSay').textContent=(H_&&fast&&!q.retry?'⚡ BLIXT! Dubbel turboprutt! ':'')+pick(YES);sOk();
     const pet=$('tPet');pet.classList.remove('hop');void pet.offsetWidth;pet.classList.add('hop');
     $('tFuel').textContent='💨 '+T.fuel;dots();T.timer=setTimeout(nextQ,T.fastMode?0:850)}
   else{if(!q.retry){mark(q.k,false);T.wrongKeys.push(q.k)}a.className='ans no';a.textContent=q.a+' × '+q.b+' = '+q.ans;
@@ -339,7 +345,7 @@ function answer(v){T.lock=true;const q=T.q,sec=(performance.now()-T.t0)/1000,ok=
     T.rep[q.k]=(T.rep[q.k]||0)+1;if(T.rep[q.k]<=2){const again=show(q.k);again.retry=true;T.queue.splice(Math.min(2,T.queue.length),0,again)}
     T.timer=setTimeout(nextQ,T.fastMode?0:2600)}
   save()}
-function tankDone(){P.coins+=T.coins;save();startFlight(Math.max(1,T.fuel))}
+function tankDone(){P.coins+=T.coins;save();const clean=!hets()&&T.res.every(x=>x);startFlight(Math.max(1,T.fuel+(clean?2:0)));if(clean)ftext('Felfri tankning! +2 💨',W*.5,H*.45,'#3ddc84',1.6)}
 (function pad(){const p=$('pad');const ks=['1','2','3','4','5','6','7','8','9','del','0','idk'];
   for(const k of ks){const b=document.createElement('button');b.className='key'+(k==='del'||k==='idk'?' alt':'');b.textContent=k==='del'?'⌫':k==='idk'?'🤷 Vet ej':k;b.dataset.k=k;
     b.addEventListener('pointerdown',e=>{e.preventDefault();press(k)});p.appendChild(b)}})();
@@ -355,12 +361,20 @@ function spr(e,px){px=Math.max(8,Math.round(px/4)*4);const k=e+px;let c=SPR[k];i
   g.font=(px*DPR)+'px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(e,s/2,s/2+px*DPR*.06);c._s=s/DPR;SPR[k]=c;return c}
 function emo(e,x,y,px,rot,flip,alpha){const c=spr(e,px);cx.save();cx.translate(x,y);if(rot)cx.rotate(rot);if(flip)cx.scale(-1,1);if(alpha!=null)cx.globalAlpha=alpha;cx.drawImage(c,-c._s/2,-c._s/2,c._s,c._s);cx.restore()}
 
-const F={on:false,paused:false};const input={up:false,ids:new Set()};
+const F={on:false,paused:false};
+const tilt={ang:null,zero:null,t:0,ok:false,listening:false};
+function onMotion(e){const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;if(Math.abs(g.x)+Math.abs(g.y)<2)return; // ligger platt: ingen riktning
+  tilt.ang=Math.atan2(g.y,g.x);tilt.t=performance.now();tilt.ok=true}
+function tiltListen(){if(tilt.listening)return;tilt.listening=true;window.addEventListener('devicemotion',onMotion)}
+async function tiltAsk(){try{if(typeof DeviceMotionEvent==='undefined')return false;
+    if(typeof DeviceMotionEvent.requestPermission==='function'){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')return false}
+    tiltListen();return true}catch(e){return false}}
+const tiltOn=()=>!!(P&&P.tilt&&tilt.ok&&performance.now()-tilt.t<1500);const input={up:false,ids:new Set()};
 function startFlight(fuel){resize();Object.assign(F,{on:true,paused:false,t:0,dur:40,x:W*.2,y:H*.5,vy:0,fuel:fuel,turbo:0,inv:0,objs:[],parts:[],texts:[],trail:[],
-  coins:0,combo:0,best:0,spawn:.6,gates:[11,24,34],gate:null,block:false,hits:0,smash:0,gright:0,gtotal:0,shake:0,done:false,asked:[],stars:[],planets:[],endT:0});
+  coins:0,combo:0,best:0,spawn:.6,gates:[11,24,34],gate:null,block:false,hits:0,smash:0,gright:0,gtotal:0,shake:0,done:false,asked:[],stars:[],planets:[],endT:0,warned:false});
   for(let i=0;i<70;i++)F.stars.push({x:Math.random()*W,y:Math.random()*H,z:rnd(.15,1)});
   F.planets=[{e:'🪐',x:W*.8,y:H*.25,s:26,z:.06},{e:'🌍',x:W*1.6,y:H*.7,s:34,z:.09},{e:'🌙',x:W*2.3,y:H*.2,s:18,z:.05}];
-  input.up=false;input.ids.clear();go('sFly');$('pause').hidden=true;$('gate').hidden=true;$('flyHint').hidden=P.missions>2;hud();last=0}
+  input.up=false;input.ids.clear();tilt.zero=null;go('sFly');$('flyHint').textContent=P.tilt?'📱 Vrid telefonen som en ratt: nosen upp = stig, nosen ner = dyk.':'👆 Håll fingret på skärmen = flyg uppåt. Släpp = dala.';$('pause').hidden=true;$('gate').hidden=true;$('flyHint').hidden=P.missions>2&&!(P.tilt&&(P.tiltRuns||0)<3);if(P.tilt)P.tiltRuns=(P.tiltRuns||0)+1;hud();last=0}
 function hud(){$('fCoins').textContent='🎁 '+F.coins;const c=$('fCombo');c.hidden=F.combo<5;c.textContent='🔥 x'+F.combo;
   $('turboN').textContent=F.fuel>0?'TURBO ×'+F.fuel:'TOMT';$('turboBtn').classList.toggle('empty',F.fuel<=0&&F.turbo<=0)}
 function ftext(s,x,y,col,big){F.texts.push({s,x,y,t:0,col:col||'#fff',big:big||1})}
@@ -381,7 +395,11 @@ function endGate(ok,x,y){const g=F.gate;if(!g||g.done)return;g.done=true;$('gate
 function step(dt){if(!F.on||F.paused)return;F.t+=dt;const hard=PD&&PD.hard?1.15:1;
   const sp=(W*.42+F.t*W*.007)*hard*(F.turbo>0?2.3:1);
   if(F.done){F.endT+=dt;F.x+=W*1.2*dt;F.y+=(H*.4-F.y)*dt*2;if(F.endT>1.3){finish()}}
-  else{F.vy+=(input.up?-260:210)*U*dt;F.vy=Math.max(-95*U,Math.min(95*U,F.vy));F.y+=F.vy*dt;
+  else if(tiltOn()){if(tilt.zero==null)tilt.zero=tilt.ang;let d=tilt.ang-tilt.zero;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+      const ty=H*.5+Math.max(-1,Math.min(1,d/.42))*H*.44,oy=F.y;F.y+=(ty-F.y)*Math.min(1,dt*9);F.vy=dt>0?(F.y-oy)/dt*.6:0;
+      if(F.y<8*U)F.y=8*U;if(F.y>H-8*U)F.y=H-8*U}
+  else{if(P.tilt&&F.t>2&&!tilt.ok&&!F.warned){F.warned=true;const h=$('flyHint');h.textContent='Hittar ingen lutsensor – håll fingret på skärmen i stället.';h.hidden=false}
+    F.vy+=(input.up?-260:210)*U*dt;F.vy=Math.max(-95*U,Math.min(95*U,F.vy));F.y+=F.vy*dt;
     if(F.y<8*U){F.y=8*U;F.vy=0}if(F.y>H-8*U){F.y=H-8*U;F.vy=0}}
   if(F.turbo>0){F.turbo-=dt;if(Math.random()<dt*30)puff(F.x-7*U,F.y+rnd(-2,2)*U,skin().puff,1,30*U);if(F.turbo<=0)hud()}
   if(F.inv>0)F.inv-=dt;if(F.shake>0)F.shake-=dt;
@@ -445,14 +463,14 @@ function finish(){F.on=false;P.coins+=F.coins;P.missions++;const td=today();if(P
   $('rToday').textContent=(P.today>=3?'Dagens mål klart! 🎯 ':'Dagens mål: '+P.today+' av 3. ')+'Du har 🎁 '+P.coins+' att handla för.';go('sRes')}
 
 // styrning
-cv.addEventListener('pointerdown',e=>{e.preventDefault();input.ids.add(e.pointerId);input.up=true;$('flyHint').hidden=true;ac()});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();input.ids.add(e.pointerId);input.up=true;if(!P.tilt)$('flyHint').hidden=true;ac()});
 const rel=e=>{input.ids.delete(e.pointerId);input.up=input.ids.size>0};
 cv.addEventListener('pointerup',rel);cv.addEventListener('pointercancel',rel);cv.addEventListener('pointerleave',rel);
 $('turboBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();turbo()});
 window.addEventListener('keydown',e=>{if(cur==='sFly'){if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){input.up=true;e.preventDefault()}if(e.code==='KeyT'||e.code==='ShiftLeft'||e.code==='Enter')turbo();if(e.code==='Escape')setPause(!F.paused)}
   else if(cur==='sTank'){if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del')}});
 window.addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW')input.up=false});
-function setPause(p){if(!F.on)return;F.paused=p;$('pause').hidden=!p;last=0;input.up=false;input.ids.clear()}
+function setPause(p){if(!F.on)return;tilt.zero=null;F.paused=p;$('pause').hidden=!p;last=0;input.up=false;input.ids.clear()}
 $('pauseBtn').addEventListener('click',()=>setPause(true));$('resumeBtn').addEventListener('click',()=>setPause(false));
 $('quitBtn').addEventListener('click',()=>{F.on=false;P.coins+=F.coins;save();renderHome();go('sHome')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur==='sFly'&&F.on)setPause(true)});
@@ -476,7 +494,9 @@ $('fastMinus').addEventListener('click',()=>{P.fast=Math.max(2,P.fast-1);save();
 $('fastPlus').addEventListener('click',()=>{P.fast=Math.min(12,P.fast+1);save();renderFen()});
 
 /* ---------- knappar ---------- */
-$('goBtn').addEventListener('click',()=>{ac();startMission()});$('againBtn').addEventListener('click',startMission);
+$('goBtn').addEventListener('click',()=>{ac();if(P.tilt)tiltAsk();startMission()});$('againBtn').addEventListener('click',()=>{if(P.tilt)tiltAsk();startMission()});
+$('hetsBtn').addEventListener('click',()=>{P.hets=!hets();save();renderHome()});
+$('tiltBtn').addEventListener('click',async()=>{if(P.tilt){P.tilt=false}else{const ok=await tiltAsk();if(!ok){$('tiltBtn').textContent='📱 Fick inte lov av telefonen';sNo();return}P.tilt=true;P.tiltRuns=0}save();renderHome()});
 $('shopBtn').addEventListener('click',()=>{renderShop();go('sShop')});$('rShop').addEventListener('click',()=>{renderShop();go('sShop')});
 $('fenBtn').addEventListener('click',()=>{renderFen();go('sFen')});
 $('rHome').addEventListener('click',()=>{renderHome();go('sHome')});
@@ -499,7 +519,7 @@ document.querySelectorAll('.updBtn').forEach(btn=>{if(btn.id)return;btn.addEvent
 })});
 
 load();renderMenu();go('sMenu');
-window.__SPEL={S:()=>S,F,T,pick:id=>{PD=PROFILES.find(d=>d.id===id);P=S.p[id];renderHome();go('sHome')},startMission,press,startFlight,step,draw,turbo,input,finish,
+window.__SPEL={S:()=>S,F,T,pick:id=>{PD=PROFILES.find(d=>d.id===id);P=S.p[id];renderHome();go('sHome')},startMission,press,tilt,onMotion,startFlight,step,draw,turbo,input,finish,
   info:()=>({cur,coins:P&&P.coins,fuel:F.fuel,t:F.t,fcoins:F.coins,objs:(F.objs||[]).length,gate:F.gate&&F.gate.q,q:T.q,mastery:P&&mastery(),hits:F.hits})};
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(){})})}
 </script>
