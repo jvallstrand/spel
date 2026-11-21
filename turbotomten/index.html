@@ -164,6 +164,7 @@ h2{font-family:var(--display);font-weight:400;font-size:clamp(22px,6vh,34px);mar
       <div class="rank" id="hRank"></div>
       <div class="bar" style="max-width:260px;margin:4px auto 0"><i id="hBar"></i></div>
       <p class="sub" id="hToday"></p>
+      <p class="sub" id="tiltMsg" hidden style="color:#ffd23a;max-width:300px;margin:6px auto 0"></p>
     </div>
     <div class="homeBtns">
       <button class="btn red" id="goBtn">🚀 Starta uppdrag</button>
@@ -232,7 +233,7 @@ h2{font-family:var(--display);font-weight:400;font-size:clamp(22px,6vh,34px);mar
 
 <script>
 'use strict';
-const APP_VERSION='0.2';
+const APP_VERSION='0.3';
 const CACHE_PREFIX='spel-';
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -366,9 +367,9 @@ const tilt={ang:null,zero:null,t:0,ok:false,listening:false};
 function onMotion(e){const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;if(Math.abs(g.x)+Math.abs(g.y)<2)return; // ligger platt: ingen riktning
   tilt.ang=Math.atan2(g.y,g.x);tilt.t=performance.now();tilt.ok=true}
 function tiltListen(){if(tilt.listening)return;tilt.listening=true;window.addEventListener('devicemotion',onMotion)}
-async function tiltAsk(){try{if(typeof DeviceMotionEvent==='undefined')return false;
-    if(typeof DeviceMotionEvent.requestPermission==='function'){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')return false}
-    tiltListen();return true}catch(e){return false}}
+async function tiltAsk(){try{if(typeof DeviceMotionEvent==='undefined')return 'none';
+    if(typeof DeviceMotionEvent.requestPermission==='function'){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')return 'denied'}
+    tiltListen();return 'ok'}catch(e){return 'err'}}
 const tiltOn=()=>!!(P&&P.tilt&&tilt.ok&&performance.now()-tilt.t<1500);const input={up:false,ids:new Set()};
 function startFlight(fuel){resize();Object.assign(F,{on:true,paused:false,t:0,dur:40,x:W*.2,y:H*.5,vy:0,fuel:fuel,turbo:0,inv:0,objs:[],parts:[],texts:[],trail:[],
   coins:0,combo:0,best:0,spawn:.6,gates:[11,24,34],gate:null,block:false,hits:0,smash:0,gright:0,gtotal:0,shake:0,done:false,asked:[],stars:[],planets:[],endT:0,warned:false});
@@ -496,7 +497,7 @@ $('fastPlus').addEventListener('click',()=>{P.fast=Math.min(12,P.fast+1);save();
 /* ---------- knappar ---------- */
 $('goBtn').addEventListener('click',()=>{ac();if(P.tilt)tiltAsk();startMission()});$('againBtn').addEventListener('click',()=>{if(P.tilt)tiltAsk();startMission()});
 $('hetsBtn').addEventListener('click',()=>{P.hets=!hets();save();renderHome()});
-$('tiltBtn').addEventListener('click',async()=>{if(P.tilt){P.tilt=false}else{const ok=await tiltAsk();if(!ok){$('tiltBtn').textContent='📱 Fick inte lov av telefonen';sNo();return}P.tilt=true;P.tiltRuns=0}save();renderHome()});
+$('tiltBtn').addEventListener('click',async()=>{if(P.tilt){P.tilt=false}else{const r=await tiltAsk();if(r!=='ok'){$('tiltMsg').textContent=r==='none'?'Den här enheten har ingen lutsensor som webbläsaren kommer åt.':r==='denied'?'Telefonen svarade nej utan att fråga. Då har den sparat ett tidigare nej: stäng Safari eller appen helt (svep bort den) och öppna igen, tryck sedan här och välj Tillåt.':'Det gick inte att fråga telefonen om lutsensorn. Prova att stänga appen helt och öppna igen.';$('tiltMsg').hidden=false;sNo();return}P.tilt=true;P.tiltRuns=0}$('tiltMsg').hidden=true;save();renderHome()});
 $('shopBtn').addEventListener('click',()=>{renderShop();go('sShop')});$('rShop').addEventListener('click',()=>{renderShop();go('sShop')});
 $('fenBtn').addEventListener('click',()=>{renderFen();go('sFen')});
 $('rHome').addEventListener('click',()=>{renderHome();go('sHome')});
