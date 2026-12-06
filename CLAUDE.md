@@ -6,7 +6,8 @@ Webbspel som publiceras på https://jvallstrand.github.io/spel/ (GitHub Pages, `
 - `sw.js` är en gemensam service worker (`CACHE = 'spel-vN'`). Höj N vid varje publicering.
 - Varje spel har `APP_VERSION` i foten och en Uppdatera appen-knapp med `CACHE_PREFIX='spel-'`. Höj versionen vid varje ändring.
 - Spelen registrerar `../sw.js` och har en "Alla spel"-länk till `../`.
-- `localStorage`-nycklar har prefix per spel (`kick:`, `pist:`, `hast:`, `vild:`, `kl:`, `tt:`). Byt aldrig nycklar.
+- `localStorage`-nycklar har prefix per spel (`kick:`, `pist:`, `hast:`, `vild:`, `kl:`, `tt:`, `tsmyg:`). Byt aldrig nycklar.
 - Nytt spel: ny mapp, nytt kort i `index.html`, höj versionen på spelväljaren och `CACHE`.
 - `kicklearn/` är en klon av Kick med glosor. Inbyggda glosomgångar ligger i `BUILTIN_LISTS` i `kicklearn/index.html` – lägg nya överst.
 - `turbotomten/` övar gångertabeller: profiler och standardtabeller ligger i `PROFILES`, dragare i `SKINS`.
+- `tomtesmyg/` är ett tycoonspel i tomtens verkstad (kopia av Tomtens fabrik på multiplikationstabellen.se): köp, väcka nissar och laga maskiner kräver två gångertal. Köpordning i `BUY_ORDER`, positioner i `DEF`.
