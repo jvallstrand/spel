@@ -59,7 +59,7 @@ h2{margin:0;font-size:26px;font-weight:900;letter-spacing:.04em}
   <div class="row" id="pauseRow" hidden><button class="btn sec" id="bRestart" type="button">Börja om</button></div>
   <div class="best" id="best"></div>
   <div class="how"><b>Håll in</b> i en backe för att hoppa och snurra bakåt. <b>Släpp</b> i tid så att du landar på skidorna. På plan mark blir det bara ett litet hopp.
-    1 volt = 100 poäng, 2 i samma hopp = 400, 3 = 900. Hoppa över stenarna!</div>
+    I <b>stupen</b> (gul skylt) måste du göra en volt. 1 volt = 100 poäng, 2 i samma hopp = 400, 3 = 900. Hoppa över stenarna!</div>
   <a class="all" href="../">‹ Alla spel</a>
   <footer class="appfoot"><span>Version <b class="appver"></b></span><button type="button" class="updBtn">Uppdatera appen</button></footer>
 </div>
@@ -76,7 +76,7 @@ h2{margin:0;font-size:26px;font-weight:900;letter-spacing:.04em}
 <script>
 (function(){
 'use strict';
-const APP_VERSION='0.3',CACHE_PREFIX='spel-',LS_SAVE='volt:save';
+const APP_VERSION='0.4',CACHE_PREFIX='spel-',LS_SAVE='volt:save';
 const $=id=>document.getElementById(id);
 document.querySelectorAll('.appver').forEach(el=>el.textContent=APP_VERSION);
 document.querySelectorAll('.updBtn').forEach(btn=>btn.addEventListener('click',async()=>{
@@ -97,14 +97,30 @@ const TAU=Math.PI*2,G=1050,JUMP=650,HOP=440,FLIP=6.0,STEEP=0.2,VMIN=280,VMAX=900
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,k)=>a+(b-a)*k;
 const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s);};
 const smooth=k=>{k=clamp(k,0,1);return k*k*(3-2*k);};
-const KCH=2200,RCH=1500;
+const KCH=2200,RCH=1500,CCH=5200,LIFT=0.5;
+function cliff(i){ // stup: liten kant och sedan rakt ner. Här måste man volta.
+  if(i<1||hash(i*6.1)>0.85)return null;
+  return {c:i*CCH+1500+hash(i*4.3)*2500,d:780+hash(i*8.7)*220,h:55};
+}
+const cliffSum=[0];
+function cliffBase(i){ // sammanlagt fall från tidigare stup
+  if(i<=0)return 0;
+  for(let j=cliffSum.length;j<=i;j++){const c=cliff(j-1);cliffSum[j]=cliffSum[j-1]+(c?c.d:0);}
+  return cliffSum[i];
+}
+function cliffNear(x,a,b){for(let j=Math.floor(x/CCH)-1;j<=Math.floor(x/CCH)+1;j++){const c=cliff(j);if(c&&x>c.c-a&&x<c.c+b)return c;}return null;}
 function kicker(i){ // hopp: lång uppförsramp och brant kant
   if(i<1||hash(i*3.1)>0.78)return null;
-  return {c:i*KCH+400+hash(i*7.7)*1200,h:130+hash(i*1.7)*80};
+  const c=i*KCH+400+hash(i*7.7)*1200;if(cliffNear(c,1500,1500))return null;
+  return {c,h:130+hash(i*1.7)*80};
 }
 function ty(x){
   const a=smooth((x-200)/1600);
-  let y=0.26*x+a*(85*Math.sin(x/620+1.3)+42*Math.sin(x/310+0.4)+9*Math.sin(x/160+2.2));
+  let y=0.26*x+a*(85*Math.sin(x/620+1.3)+55*Math.sin(x/310+0.4)+9*Math.sin(x/160+2.2));
+  const ci=Math.floor(x/CCH);y+=cliffBase(ci);
+  const cl=cliff(ci);if(cl){const d=x-cl.c;
+    if(d>-800&&d<=0)y-=cl.h*Math.exp(-(d*d)/(260*260));
+    else if(d>0)y+=cl.d*smooth(d/110)-cl.h*Math.exp(-(d*d)/(40*40));}
   const i=Math.floor(x/KCH);
   for(let j=i-1;j<=i+1;j++){const k=kicker(j);if(!k)continue;const d=x-k.c,w=d<0?280:75;
     if(d>-900&&d<300)y-=k.h*Math.exp(-(d*d)/(w*w));}
@@ -112,20 +128,21 @@ function ty(x){
 }
 const slope=x=>(ty(x+1.5)-ty(x-1.5))/3;
 function steepAt(x){ // backe eller hoppkant: där får man volta
-  if(slope(x)>=STEEP)return true;
+  if(slope(x)>=STEEP||cliffNear(x,300,60))return true;
   for(let j=Math.floor(x/KCH)-1;j<=Math.floor(x/KCH)+1;j++){const k=kicker(j);if(k&&x>k.c-300&&x<k.c+60)return true;}
   return false;}
 function rock(i){
   if(i<4)return null;
   if(hash(i*9.3)>Math.min(0.4+i*0.012,0.8))return null;
   const x=i*RCH+200+hash(i*5.3)*1100;
+  if(cliffNear(x,900,1500))return null;
   if(i>4&&hash((i-1)*9.3)<=Math.min(0.4+(i-1)*0.012,0.8)&&x-((i-1)*RCH+200+hash((i-1)*5.3)*1100)<1300)return null; // inte två tätt
   for(let j=Math.floor(x/KCH)-1;j<=Math.floor(x/KCH)+1;j++){const k=kicker(j);if(k&&x>k.c-200&&x<k.c+800)return null;}
   return {x,s:0.85+hash(i*2.9)*0.5};
 }
 
 /* ---------- spelare ---------- */
-const P={x:0,y:0,v:0,vx:0,vy:0,rot:0,ground:true,rot0:0,airT:0,canFlip:false,spun:0};
+const P={x:0,y:0,v:0,vx:0,vy:0,rot:0,ground:true,rot0:0,airT:0,canFlip:false,spun:0,auto:false,cliff:null};
 let state='menu',T=0,hold=false,pressT=-9,trick=0,flipsTotal=0,bestJump=0,jumps=0,startX=120,crashT=0,hintT=0,boostT=0;
 let lastCrash='';let parts=[],pops=[],banner=null,scarf=[];
 const cam={x:0,y:0};
@@ -143,7 +160,7 @@ const norm=a=>{a%=TAU;if(a>Math.PI)a-=TAU;if(a<-Math.PI)a+=TAU;return a;};
 const FNAME=['','Bakåtvolt','Dubbel bakåtvolt','Trippel bakåtvolt','Fyrdubbel bakåtvolt'];
 
 function spray(n,x,y,vx,vy,sp){for(let i=0;i<n;i++)parts.push({x,y,vx:vx+(Math.random()-.5)*sp,vy:vy-Math.random()*sp,l:0.5+Math.random()*0.4,r:1.5+Math.random()*2.5});}
-function takeoff(vx,vy,flip){P.canFlip=flip;P.spun=0;P.ground=false;P.vx=vx;P.vy=vy;P.rot0=P.rot;P.airT=0;}
+function takeoff(vx,vy,flip,auto){P.canFlip=flip;P.spun=0;P.auto=!!auto;P.cliff=cliffNear(P.x,420,60);P.ground=false;P.vx=vx;P.vy=vy;P.rot0=P.rot;P.airT=0;}
 function crash(why){
   if(state!=='run')return;lastCrash=why||'landning';
   state='crash';crashT=1.1;spray(26,P.x,P.y,P.ground?P.v*0.4:P.vx*0.4,-120,260);
@@ -154,6 +171,7 @@ function land(th){
   const d=norm(P.rot-th);
   if(P.spun>0.5&&Math.abs(d)>LAND_TOL){P.y=ty(P.x);crash();return;}
   const n=P.spun>0.5?Math.max(0,Math.floor((backRot()+0.9)/TAU)):0;
+  if(P.cliff&&P.x>P.cliff.c+120&&n<1){P.y=ty(P.x);crash('stup');return;}
   P.ground=true;P.rot=th+(P.spun>0.5?d:0);
   P.v=Math.max(VMIN,P.vx*Math.cos(th)+P.vy*Math.sin(th));
   if(P.airT>0.25)spray(8,P.x,P.y,-P.v*0.2,-60,140);
@@ -177,10 +195,13 @@ function sub(dt){
     const vx=P.v*Math.cos(th),vy=P.v*Math.sin(th);
     if(hold&&T-pressT<0.18){pressT=-9;hintT=Math.min(hintT,0.01);{const steep=steepAt(P.x),j=steep?JUMP:HOP;takeoff(vx+Math.sin(th)*j,vy-Math.cos(th)*j,steep);}spray(6,P.x,P.y,-vx*0.2,-80,120);return;}
     const nx=P.x+vx*dt,yb=P.y+vy*dt+0.5*G*dt*dt,g=ty(nx);
-    if(g>yb+0.6){takeoff(vx,vy,true);P.x=nx;P.y=yb;}
+    const bend=(slope(nx+8)-slope(P.x-8))/(nx-P.x+16)*vx*vx; // hur fort backen viker undan
+    if(g>yb+0.6||bend>LIFT*G){takeoff(vx+Math.sin(th)*70,vy-Math.cos(th)*70,true,true);P.x=nx;P.y=Math.min(yb,g);}
     else{P.x=nx;P.y=g;P.rot+=norm(th-P.rot)*Math.min(1,dt*18);
       if(Math.random()<dt*P.v/14)spray(1,P.x-10,P.y,-P.v*0.25,-30,70);}
   }else{
+    if(P.auto&&P.airT<0.22&&hold&&T-pressT<0.18&&P.spun<0.3){ // tryck precis efter att man lyft räknas som hopp
+      pressT=-9;P.auto=false;const th=Math.atan(slope(P.x)),j=steepAt(P.x)?JUMP:HOP;P.vx+=Math.sin(th)*j*0.85;P.vy-=Math.cos(th)*j*0.85;P.canFlip=steepAt(P.x);}
     P.airT+=dt;P.vy+=G*dt;P.x+=P.vx*dt;P.y+=P.vy*dt;
     if(hold&&P.canFlip){P.rot-=FLIP*dt;P.spun+=FLIP*dt;}
     else{const th=Math.atan(slope(P.x)),r=P.spun>0.5?1.4:6; // utan volt följer skidorna backen av sig själv
@@ -219,13 +240,14 @@ function updScarf(dt){
 let W=0,H=0,Z=1,Z0=1,zs=1,DPR=1;
 function updCam(dt){
   const tx=P.x,tyy=P.y*0.5+ty(P.x+380)*0.5;
-  const sp=P.ground?P.v:Math.hypot(P.vx,P.vy);zs+=(lerp(1,0.76,clamp((sp-450)/450,0,1))-zs)*Math.min(1,dt*2);
+  const sp=P.ground?P.v:Math.hypot(P.vx,P.vy);const big=!P.ground&&P.cliff&&state==='run';zs+=((big?0.42:lerp(1,0.76,clamp((sp-450)/450,0,1)))-zs)*Math.min(1,dt*(big?5:2));
   cam.x=tx;cam.y+=(tyy-cam.y)*Math.min(1,dt*5);
+  const zz=Z0*zs,py=H*0.45;cam.y=clamp(cam.y,P.y-(H*0.74-py)/zz,P.y+(py-H*0.12)/zz); // gubben ska alltid synas
 }
 function gameOver(){
   state='over';const sc=score(),rec=sc>save.best&&sc>0;
   if(rec)save.best=sc;if(bestJump>save.bestFlips)save.bestFlips=bestJump;save.runs++;store();
-  $('overScore').textContent=sc;$('overRec').hidden=!rec;
+  $('overTitle').textContent=lastCrash==='stup'?'I stupen måste du göra en volt!':lastCrash==='sten'?'Pang i stenen!':'Vurpa!';$('overScore').textContent=sc;$('overRec').hidden=!rec;
   $('overStats').innerHTML=dist()+' m · '+flipsTotal+(flipsTotal===1?' bakåtvolt':' bakåtvolter')+(bestJump>1?' · flest i ett hopp: '+bestJump:'')+'<br>Rekord: '+save.best;
   $('hud').hidden=true;$('over').hidden=false;
 }
@@ -334,7 +356,7 @@ function draw(){
   ctx.globalAlpha=0.55;
   for(let i=Math.floor((x0-80)/210);i<=Math.floor((x1+80)/210);i++){
     if(hash(i*4.7)>0.62)continue;const x=i*210+hash(i*8.1)*170;
-    pine(x,ty(x)+6,46+hash(i*2.3)*60,pal.m3);
+    if(cliffNear(x,60,220))continue;pine(x,ty(x)+6,46+hash(i*2.3)*60,pal.m3);
     if(hash(i*6.6)<0.4){const x2=x+34;pine(x2,ty(x2)+6,34+hash(i*1.9)*30,pal.m3);}
   }
   ctx.globalAlpha=1;
@@ -345,6 +367,13 @@ function draw(){
   ctx.lineTo(x1+10,ty(x1+10));ctx.lineTo(x1+10,bottom);ctx.closePath();
   const sg=ctx.createLinearGradient(0,cam.y-80,0,cam.y+(H-py)/Z);sg.addColorStop(0,pal.s1);sg.addColorStop(1,pal.s2);
   ctx.fillStyle=sg;ctx.fill();
+  // skylt före stup
+  for(let i=Math.floor(x0/CCH)-1;i<=Math.floor(x1/CCH)+1;i++){const c=cliff(i);if(!c)continue;
+    const x=c.c-430,y=ty(x);if(x<x0-60||x>x1+60)continue;
+    ctx.strokeStyle=pal.ink;ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y+4);ctx.lineTo(x,y-62);ctx.stroke();
+    ctx.fillStyle='#ffd23c';ctx.beginPath();ctx.arc(x,y-78,22,0,TAU);ctx.fill();ctx.lineWidth=3;ctx.stroke();
+    ctx.strokeStyle='#18223f';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y-78,11,-0.3,Math.PI*1.35);ctx.stroke(); // volt-pil
+    ctx.fillStyle='#18223f';ctx.beginPath();ctx.moveTo(x+4,y-90);ctx.lineTo(x+18,y-84);ctx.lineTo(x+7,y-74);ctx.closePath();ctx.fill();}
   // stenar
   for(let i=Math.floor(x0/RCH)-1;i<=Math.floor(x1/RCH)+1;i++){const r=rock(i);if(!r)continue;
     const y=ty(r.x)+5,s=r.s;ctx.fillStyle=pal.ink;
@@ -375,6 +404,10 @@ function draw(){
       ctx.font='900 '+Math.round(Math.min(W*0.075,40)*(0.7+0.3*k))+'px ui-rounded,system-ui,sans-serif';
       ctx.lineWidth=7;ctx.strokeStyle='rgba(20,30,70,.5)';ctx.fillStyle='#fff';
       ctx.strokeText(banner.txt,W/2,H*0.24);ctx.fillText(banner.txt,W/2,H*0.24);ctx.globalAlpha=1;}
+    const wc=state==='run'&&P.ground?cliffNear(P.x,900,0):(state==='run'&&P.cliff&&P.spun<0.5?P.cliff:null);
+    if(wc&&hintT<=0){ctx.font='900 '+Math.round(Math.min(W*0.055,26))+'px ui-rounded,system-ui,sans-serif';
+      ctx.lineWidth=6;ctx.strokeStyle='rgba(20,30,70,.55)';ctx.fillStyle='#ffd23c';
+      const t=P.ground?'STUP! Gör en volt i luften':'HÅLL IN – VOLTA!';ctx.strokeText(t,W/2,H*0.88);ctx.fillText(t,W/2,H*0.88);}
     if(hintT>0&&state==='run'){ctx.globalAlpha=clamp(hintT,0,1)*0.95;ctx.font='800 '+Math.round(Math.min(W*0.05,22))+'px ui-rounded,system-ui,sans-serif';
       ctx.lineWidth=5;ctx.strokeStyle='rgba(20,30,70,.5)';ctx.fillStyle='#fff';
       const t='Håll in i en backe för att hoppa och snurra bakåt';ctx.strokeText(t,W/2,H*0.86);ctx.fillText(t,W/2,H*0.86);ctx.globalAlpha=1;}
@@ -383,7 +416,7 @@ function draw(){
 let last=performance.now();
 function frame(now){const dt=(now-last)/1000;last=now;step(dt);draw();requestAnimationFrame(frame);}
 reset();showBest();
-window.__volt={steepAt,P,step,start,press,release,ty,slope,rock,kicker,draw,
+window.__volt={steepAt,cliff,cliffNear,P,step,start,press,release,ty,slope,rock,kicker,draw,
   info:()=>({state,x:P.x,dist:dist(),score:score(),trick,flips:flipsTotal,bestJump,ground:P.ground,v:P.ground?P.v:Math.hypot(P.vx,P.vy),back:P.ground?0:backRot(),rot:P.rot,airT:P.airT,T,canFlip:P.canFlip}),
   setT:v=>{T=v;},setHold:v=>{hold=v;},get why(){return lastCrash;},get hold(){return hold;}};
 requestAnimationFrame(frame);

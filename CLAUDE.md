@@ -11,4 +11,4 @@ Webbspel som publiceras på https://jvallstrand.github.io/spel/ (GitHub Pages, `
 - `kicklearn/` är en klon av Kick med glosor. Inbyggda glosomgångar ligger i `BUILTIN_LISTS` i `kicklearn/index.html` – lägg nya överst.
 - `turbotomten/` övar gångertabeller: profiler och standardtabeller ligger i `PROFILES`, dragare i `SKINS`.
 - `tomtesmyg/` är ett tycoonspel i tomtens verkstad (kopia av Tomtens fabrik på multiplikationstabellen.se): köp, väcka nissar och laga maskiner kräver två gångertal. Köpordning i `BUY_ORDER`, positioner i `DEF`.
-- `snovolt/` är ett åkspel i 2D (Alto-stil): gubben åker själv, håll in = hopp och bakåtvolt. Banan är funktionen `ty(x)`, hopp i `kicker()`, stenar i `rock()`; `window.__volt` är testkrokar.
+- `snovolt/` är ett åkspel i 2D (Alto-stil): gubben åker själv, håll in = hopp och bakåtvolt. Banan är funktionen `ty(x)`, hopp i `kicker()`, stup där man måste volta i `cliff()`, stenar i `rock()`; `window.__volt` är testkrokar.
