@@ -59,7 +59,7 @@ h2{margin:0;font-size:26px;font-weight:900;letter-spacing:.04em}
   <div class="row" id="pauseRow" hidden><button class="btn sec" id="bRestart" type="button">Börja om</button></div>
   <div class="best" id="best"></div>
   <div class="how"><b>Håll in</b> i en backe för att hoppa och snurra bakåt. <b>Släpp</b> i tid så att du landar på skidorna. Där hoppet blir för kort för en volt blir det bara ett litet hopp.
-    I varje riktigt hopp <b>måste</b> du hinna en hel volt. 1 volt = 100 poäng, 2 i samma hopp = 400, 3 = 900. Hoppa över stenarna!</div>
+    I varje riktigt hopp <b>måste</b> du hinna en hel volt. 1 volt = 100 poäng, 2 i samma hopp = 400, 3 = 900.</div>
   <a class="all" href="../">‹ Alla spel</a>
   <footer class="appfoot"><span>Version <b class="appver"></b></span><button type="button" class="updBtn">Uppdatera appen</button></footer>
 </div>
@@ -76,7 +76,7 @@ h2{margin:0;font-size:26px;font-weight:900;letter-spacing:.04em}
 <script>
 (function(){
 'use strict';
-const APP_VERSION='0.5',CACHE_PREFIX='spel-',LS_SAVE='volt:save';
+const APP_VERSION='0.6',CACHE_PREFIX='spel-',LS_SAVE='volt:save';
 const $=id=>document.getElementById(id);
 document.querySelectorAll('.appver').forEach(el=>el.textContent=APP_VERSION);
 document.querySelectorAll('.updBtn').forEach(btn=>btn.addEventListener('click',async()=>{
@@ -132,8 +132,8 @@ function steepAt(x){ // backe eller hoppkant: där får man volta
   if(slope(x)>=STEEP||cliffNear(x,300,60))return true;
   for(let j=Math.floor(x/KCH)-1;j<=Math.floor(x/KCH)+1;j++){const k=kicker(j);if(k&&x>k.c-300&&x<k.c+60)return true;}
   return false;}
-function rock(i){
-  if(i<4)return null;
+function rock(i){ // stenar: avstängda i 0.6 (Lukas ville inte ha dem)
+  if(i<4||true)return null;
   if(hash(i*9.3)>Math.min(0.4+i*0.012,0.8))return null;
   const x=i*RCH+200+hash(i*5.3)*1100;
   if(cliffNear(x,900,1500))return null;
